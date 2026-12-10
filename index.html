@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#161d30">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Arch Duel — core prototype</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;touch-action:manipulation;overscroll-behavior:none;user-select:none;-webkit-user-select:none;background:#0e0f12;color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",system-ui,sans-serif}
+  .stage{height:100%;display:grid;place-items:center;
+    background:radial-gradient(ellipse at 50% 30%,#1b1d23 0,#0e0f12 70%)}
+  .phone{position:relative;height:min(94vh,calc((100vw - 32px) * 19.5 / 9));width:auto;aspect-ratio:9/19.5;
+    border-radius:56px;background:#000;padding:10px;
+    box-shadow:0 0 0 2px #2b2d33,0 0 0 5px #121317,0 40px 90px rgba(0,0,0,.65)}
+  .notch{position:absolute;top:19px;left:50%;transform:translateX(-50%);width:34%;height:26px;
+    background:#000;border-radius:16px;z-index:30;pointer-events:none}
+  .screen{position:relative;width:100%;height:100%;border-radius:46px;overflow:hidden;background:#23252b;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  /* HUD */
+  .hud{position:absolute;left:0;right:0;padding:0 22px;pointer-events:none;z-index:5}
+  .hud.top{top:54px}
+  .hud.bottom{bottom:30px}
+  .hud.bottom{display:flex;justify-content:center}
+  .cols{display:flex;gap:10px}
+  .col{flex:1;min-width:0}
+  .sbar{position:relative;height:22px;border-radius:11px;background:rgba(255,255,255,.12);overflow:hidden;
+    display:flex;align-items:center;justify-content:space-between;padding:0 11px}
+  .sbar i{position:absolute;top:0;bottom:0;width:0;border-radius:11px;transition:width .12s linear}
+  .col.bot .sbar i{left:0;background:#ff3d4f}
+  .col.you .sbar i{right:0;background:#2a6cff}
+  .sbar span{position:relative;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .sbar .lab{font-size:10px;font-weight:700;letter-spacing:.14em;opacity:.85}
+  .sbar .num{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  .hp{height:5px;margin-top:5px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
+  .hp i{display:block;height:100%;width:100%;border-radius:4px;transition:width .18s ease-out}
+  .col.bot .hp i{background:#ff3d4f}.col.you .hp i{background:#2a6cff}
+  .hpf{position:absolute;left:0;top:0;width:50px;height:7px;z-index:4;pointer-events:none}
+  .hpf .trk{position:absolute;inset:0;border-radius:4px;overflow:hidden;background:rgba(20,21,25,.6);box-shadow:0 0 0 1.5px rgba(255,255,255,.4)}
+  .hpf .hpn{position:absolute;right:100%;top:50%;margin-right:-9px;transform:translateY(-50%);padding:1px 4px;border-radius:5px;
+    font:800 10px/1 system-ui,sans-serif;color:#fff;background:rgba(20,21,25,.82);box-shadow:0 0 0 1.5px rgba(255,255,255,.4);font-variant-numeric:tabular-nums}
+  .hpf i{display:block;height:100%;width:100%;transition:width .12s ease-out}
+  .hpf.bot i{background:#ff3d4f}.hpf.you i{background:#2a6cff}
+  .hud.bottom{flex-direction:column;align-items:center;gap:9px}
+  .build{display:flex;gap:9px;min-height:0}
+  .chip{position:relative;width:28px;height:28px;border-radius:50%;background:rgba(18,19,24,.82);border:1.5px solid var(--c);
+    display:flex;align-items:center;justify-content:center}
+  .chip svg{width:17px;height:17px}
+  .chip b{position:absolute;right:-6px;bottom:-6px;font-size:10px;line-height:14px;padding:0 4px;border-radius:8px;
+    background:var(--c);color:#14151a;font-weight:800}
+  .chip.timed{width:40px;height:40px;border:0;background:rgba(18,19,24,.85)}
+  .chip.timed>svg:first-child{position:absolute;inset:0;width:100%;height:100%}
+  .chip.timed svg.ico{position:relative;width:21px;height:21px}
+  .pu{position:absolute;left:0;top:0;width:62px;height:62px;z-index:6;pointer-events:none;will-change:transform}
+  .puin{width:100%;height:100%}
+  .puin svg{display:block;filter:drop-shadow(0 5px 7px rgba(0,0,0,.4))}
+  .puin.pop{animation:pupop .4s cubic-bezier(.2,1.6,.4,1) both}
+  .pu.take .puin{animation:putake .35s ease-out forwards}
+  .pu.expire .puin{animation:puexpire .35s ease-in forwards}
+  .pu.warn .puin svg{animation:puwarn .5s ease-in-out infinite alternate}
+  @keyframes pupop{from{transform:scale(0)}to{transform:scale(1)}}
+  @keyframes putake{to{transform:scale(1.9);opacity:0}}
+  @keyframes puexpire{to{transform:scale(.3);opacity:0}}
+  @keyframes puwarn{from{opacity:1}to{opacity:.45}}
+  .puname{position:absolute;z-index:9;pointer-events:none;white-space:nowrap;font-weight:900;font-size:15px;letter-spacing:.12em;
+    text-shadow:0 2px 8px rgba(0,0,0,.6),0 0 12px currentColor;animation:nameup 1.6s ease-out both}
+  @keyframes nameup{
+    0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}
+    14%{opacity:1;transform:translate(-50%,-90%) scale(1.12)}
+    65%{opacity:1}
+    100%{opacity:0;transform:translate(-50%,-330%) scale(1)}}
+  .ammo{display:flex;align-items:center;gap:12px}
+  .ammo b{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;min-width:34px}
+  .ammo.empty b{color:#ff7b88}
+  .tip{position:relative;width:36px;height:34px}
+  .tip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .tip .bg{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.55);stroke-width:2;stroke-linejoin:round}
+  #tipFill polygon{fill:#2a6cff;stroke:#2a6cff;stroke-width:2;stroke-linejoin:round}
+  .ammo.full #tipFill{filter:drop-shadow(0 0 6px rgba(42,108,255,.8))}
+
+  /* joystick */
+  .joy-base,.joy-knob{position:absolute;border-radius:50%;display:none;pointer-events:none;z-index:7;transform:translate(-50%,-50%)}
+  .joy-base{width:104px;height:104px;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.05)}
+  .joy-knob{width:44px;height:44px;background:rgba(255,255,255,.5)}
+
+  .float{position:absolute;z-index:8;font-weight:800;font-size:20px;pointer-events:none;
+    transform:translate(-50%,-50%);animation:rise .8s ease-out forwards;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .starfx{position:absolute;z-index:8;pointer-events:none;font-size:22px;line-height:1;
+    text-shadow:0 0 8px currentColor,0 2px 6px rgba(0,0,0,.45);animation:starpop .9s ease-out both}
+  .healfx{position:absolute;z-index:8;pointer-events:none;font-size:22px;font-weight:900;line-height:1;color:#35e07a;
+    text-shadow:0 0 8px rgba(53,224,122,.8),0 1px 4px rgba(0,0,0,.4);animation:healrise 1s ease-out both}
+  @keyframes healrise{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}
+    20%{opacity:1;transform:translate(-50%,-70%) scale(1.1)}
+    100%{opacity:0;transform:translate(-50%,-260%) scale(.9)}}
+  @keyframes starpop{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+    15%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}
+    100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) - 34px)) scale(.9)}}
+  @keyframes rise{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-46px}}
+
+  /* tune panel */
+  .gear{position:absolute;top:96px;right:18px;width:34px;height:34px;border-radius:50%;border:0;z-index:12;
+    background:rgba(255,255,255,.1);color:#fff;font-size:17px;cursor:pointer;backdrop-filter:blur(6px)}
+  .panel{position:absolute;top:136px;left:16px;right:16px;z-index:12;display:none;padding:14px 16px 8px;
+    border-radius:18px;background:rgba(18,19,23,.92);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08)}
+  .panel.open{display:block}
+  .panel h4{font-size:10px;letter-spacing:.16em;opacity:.55;margin-bottom:10px}
+  .row{margin-bottom:11px}
+  .row label{display:flex;justify-content:space-between;font-size:12px;opacity:.85;margin-bottom:4px}
+  .row input{width:100%;accent-color:#2a6cff}
+
+  .overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;padding:30px;background:rgba(20,21,25,.74);backdrop-filter:blur(7px)}
+  .overlay.hidden{display:none}
+  .overlay h1{font-size:34px;font-weight:800;letter-spacing:.06em}
+  .overlay p{font-size:14px;line-height:1.5;opacity:.72;max-width:240px}
+  .overlay button{margin-top:10px;padding:14px 38px;border-radius:30px;border:0;background:#2a6cff;color:#fff;
+    font-size:15px;font-weight:700;letter-spacing:.06em;cursor:pointer;box-shadow:0 8px 24px rgba(42,108,255,.45)}
+  .overlay button:active{transform:scale(.97)}
+
+  @media (max-width:520px){
+    .phone{height:100dvh;width:100vw;aspect-ratio:auto;border-radius:0;padding:0;box-shadow:none}
+    .screen{border-radius:0}.notch{display:none}
+    .hud.top{top:calc(env(safe-area-inset-top) + 16px)}
+    .hud.bottom{bottom:calc(env(safe-area-inset-bottom) + 30px)}
+    .gear{top:calc(env(safe-area-inset-top) + 48px)}
+    .panel{top:calc(env(safe-area-inset-top) + 90px)}
+  }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div class="stage">
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="screen" id="screen">
+      <canvas id="c"></canvas>
+
+      <div class="hud top">
+        <div class="cols">
+          <div class="col bot">
+            <div class="sbar"><i id="sB"></i><span class="lab">BOT</span><span class="num" id="sBn">★ 0</span></div>
+          </div>
+          <div class="col you">
+            <div class="sbar"><i id="sP"></i><span class="num" id="sPn">0 ★</span><span class="lab">YOU</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="hpf bot" id="hpfB"><div class="trk"><i id="hpE"></i></div><span class="hpn" id="hpnB"></span></div>
+      <div class="hpf you" id="hpfP"><div class="trk"><i id="hpP"></i></div><span class="hpn" id="hpnP"></span></div>
+      <div class="hud bottom">
+        <div class="build" id="build"></div>
+        <div class="ammo" id="ammo">
+          <div class="tip">
+            <svg viewBox="0 0 30 28"><polygon class="bg" points="15,2 28,26 2,26"/></svg>
+            <svg viewBox="0 0 30 28" id="tipFill"><polygon points="15,2 28,26 2,26"/></svg>
+          </div>
+          <b id="ammoN">10</b>
+        </div>
+      </div>
+
+      <div class="joy-base" id="joyBase"></div><div class="joy-knob" id="joyKnob"></div>
+
+      <button class="gear" id="gear" data-ui>⚙</button>
+      <div class="panel" id="panel" data-ui><h4>TUNING</h4></div>
+
+      <div class="overlay" id="overlay" data-ui>
+        <h1 id="ovTitle">ARCH DUEL</h1>
+        <p id="ovSub">Drag to move.<br>Stand still to shoot.<br>Arrows refill 1 every 2 seconds.<br>Hold the centre circle for stars — first to 100 wins.<br>Retreat to your tinted zone to heal.<br>A knockout gives your opponent 10 stars.</p>
+        <button id="ovBtn">START</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- config (live-tunable from the ⚙ panel) ---------- */
+const R = 11;                       // arena radius
+const COL_P = 0x2a6cff, COL_B = 0xff3d4f;
+const CFG = {
+  lead: 0.6,          // fraction of full predictive lead
+  arrowSpeed: 11.9,   // units / s (was 14, reduced 15%)
+  botDodge: 0.85,     // chance the bot tries to sidestep an incoming arrow it can still react to
+  interval: 0.5,      // seconds between shots while stopped (2 shots/sec)
+  windup: 0.2,        // delay before release
+  showAimLine: false, // aim line is off for basic attacks; kept for future special shots
+  botSkill: 0.3,      // 0..1
+  maxArrows: 10, regen: 0.5, dmg: 10, hp: 100,
+  meteorCd: 8, rocketCd: 10,   // base cooldowns (s): the meteor can be dodged, so it is faster and hits harder than the guaranteed rocket
+  swordDmg: 10, swordLen: 1.7, swordSpin: 1,   // sword: damage per touch, reach (units), rotations/s while an enemy is in reach
+  hpRegen: 0.01, shieldTime: 7, starsGain: 10,   // HP-regen powerup (fraction of max HP/s per pick), shield duration, instant star bonus
+  abilityStackDmg: 0.4, abilityStackCd: 0.35,   // each extra pick of meteor/rocket: +40% damage and +35% cast speed
+  abilityFirst: 5,    // first cast comes this long after picking the powerup up
+  meteorDmg: 13, meteorTelegraph: 1.0,
+  starGoal: 100,      // stars needed to win
+  starRate: 1,        // stars per second while alone in the centre circle
+  puInterval: 10,     // seconds between powerup cycles (starts when the previous cycle is fully cleared)
+  puLife: 10,         // seconds a powerup stays before it vanishes
+  puFirst: 4,         // delay before the very first cycle
+  killStars: 10,      // stars the opponent earns when you are knocked out
+  respawnTime: 2.0,   // seconds out of play after a knockout
+  spawnShield: 1.5,   // invulnerability after respawning (seconds)
+  healRate: 0.20,     // fraction of max HP restored per second inside your own heal zone
+  rangeFrac: 0.34,    // fire range as a fraction of total arena length (was 2/5, reduced 15%)
+  playerSpeed: 4.2, botSpeed: 3.15,
+};
+const $ = id => document.getElementById(id);
+const newMod = () => ({ rate: 0, dmg: 0, speed: 0, regen: 0, pspeed: 0, hp: 0, ammo: 0, meteor: 0, rocket: 0, hpregen: 0, sword: 0 });
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+/* ---------- renderer / scene ---------- */
+const screenEl = $('screen'), canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x23252b);
+scene.fog = new THREE.Fog(0x23252b, 30, 55);
+const camera = new THREE.PerspectiveCamera(50, 9 / 19.5, 0.1, 100);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 0.95));
+const sun = new THREE.DirectionalLight(0xffffff, 1.15);
+sun.position.set(6, 15, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 50 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// arena: stadium shape (straight sides + half-circle ends), long axis along z (screen-vertical)
+const AR = 6;     // end-cap radius (= half of arena width)
+const AL = 8;     // half-length of the straight section
+const fireRange = () => CFG.rangeFrac * 2 * (AL + AR);   // world units
+function arenaDist(x, z) { return Math.hypot(x, z - Math.max(-AL, Math.min(AL, z))); }
+function clampArena(p, margin) {             // pull p (any {x,z}) back inside the arena
+  const cz = Math.max(-AL, Math.min(AL, p.z)), dx = p.x, dz = p.z - cz, d = Math.hypot(dx, dz), lim = AR - margin;
+  if (d > lim) { const s = lim / d; p.x = dx * s; p.z = cz + dz * s; }
+}
+function stadiumPath(path, rr) {
+  path.moveTo(rr, -AL); path.lineTo(rr, AL); path.absarc(0, AL, rr, 0, Math.PI, false);
+  path.lineTo(-rr, -AL); path.absarc(0, -AL, rr, Math.PI, Math.PI * 2, false); path.closePath();
+  return path;
+}
+function stadiumPoints(rr, y) {              // closed outline for the rim tube
+  const pts = [], n = 40, m = 10;
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; pts.push(new THREE.Vector3(rr * Math.cos(a), y, AL + rr * Math.sin(a))); }
+  for (let i = 1; i < m; i++) pts.push(new THREE.Vector3(-rr, y, AL - 2 * AL * i / m));
+  for (let i = 0; i <= n; i++) { const a = Math.PI + i / n * Math.PI; pts.push(new THREE.Vector3(rr * Math.cos(a), y, -AL + rr * Math.sin(a))); }
+  for (let i = 1; i < m; i++) pts.push(new THREE.Vector3(rr, y, -AL + 2 * AL * i / m));
+  return pts;
+}
+const ground = new THREE.Mesh(new THREE.ShapeGeometry(stadiumPath(new THREE.Shape(), AR), 48).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({ color: 0xd9d5cd }));
+ground.receiveShadow = true; scene.add(ground);
+const rim = new THREE.Mesh(
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stadiumPoints(AR + 0.05, 0.05), true, 'centripetal'), 400, 0.22, 10, true),
+  new THREE.MeshLambertMaterial({ color: 0xb4b0a7 }));
+rim.receiveShadow = true; scene.add(rim);
+const decalMat = new THREE.MeshBasicMaterial({ color: 0xc8c4bb });
+const innerLine = new THREE.Shape(); stadiumPath(innerLine, AR - 0.92);
+innerLine.holes.push(stadiumPath(new THREE.Path(), AR - 1.0));
+const decals = [
+  new THREE.ShapeGeometry(innerLine, 48).rotateX(-Math.PI / 2),
+  new THREE.PlaneGeometry(2 * AR - 2, 0.08).rotateX(-Math.PI / 2),               // halfway line
+];
+for (const g of decals) { const m = new THREE.Mesh(g, decalMat); m.position.y = 0.01; scene.add(m); }
+
+// heal zones: a straight cut across each rounded end, painted in a light tint of the team colour
+const HEAL_Z = 11.5;                                  // |z| where the straight cut sits
+function makeZone(side, color) {
+  const rr = AR - 0.05, th0 = Math.asin((HEAL_Z - AL) / rr), sh = new THREE.Shape();
+  for (let i = 0; i <= 32; i++) {
+    const th = th0 + (Math.PI - 2 * th0) * i / 32, x = rr * Math.cos(th), y = -side * (AL + rr * Math.sin(th));
+    i ? sh.lineTo(x, y) : sh.moveTo(x, y);
+  }
+  sh.closePath();
+  const mat = new THREE.MeshLambertMaterial({
+    color: new THREE.Color(color).lerp(new THREE.Color(0xd9d5cd), 0.62), emissive: color, emissiveIntensity: 0 });
+  const zone = new THREE.Mesh(new THREE.ShapeGeometry(sh, 32).rotateX(-Math.PI / 2), mat);
+  zone.position.y = 0.012; zone.receiveShadow = true; scene.add(zone);
+  const accent = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false });
+  const half = Math.sqrt(rr * rr - (HEAL_Z - AL) ** 2);
+  const edge = new THREE.Mesh(new THREE.PlaneGeometry(2 * half, 0.09).rotateX(-Math.PI / 2), accent);
+  edge.position.set(0, 0.014, side * HEAL_Z); scene.add(edge);
+  const cz = side * (HEAL_Z + (AL + rr - HEAL_Z) / 2);   // plus sign in the middle of the zone
+  for (const [w, d] of [[1.1, 0.3], [0.3, 1.1]]) {
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), accent);
+    bar.position.set(0, 0.014, cz); scene.add(bar);
+  }
+  return mat;
+}
+const zoneMat = { p: makeZone(1, COL_P), b: makeZone(-1, COL_B) };
+
+// centre capture circle: stand alone inside it to earn stars
+const CENTER_R = 2.2;
+const GROUND_C = new THREE.Color(0xd9d5cd), NEUTRAL = new THREE.Color(0xd0ccc3), NEUTRAL_ACC = new THREE.Color(0xbab5ab), GOLD = new THREE.Color(0xe0b34a);
+const centerStyle = {                                  // disc tint / accent colour per control state
+  none: { disc: NEUTRAL, acc: NEUTRAL_ACC, emi: 0 },
+  p:    { disc: new THREE.Color(COL_P).lerp(GROUND_C, 0.6), acc: new THREE.Color(COL_P), emi: 1 },
+  b:    { disc: new THREE.Color(COL_B).lerp(GROUND_C, 0.6), acc: new THREE.Color(COL_B), emi: 1 },
+  both: { disc: new THREE.Color(GOLD).lerp(GROUND_C, 0.5), acc: GOLD, emi: 2 },
+};
+const centerMat = new THREE.MeshLambertMaterial({ color: NEUTRAL.clone(), emissive: 0x000000, emissiveIntensity: 0 });
+const centerDisc = new THREE.Mesh(new THREE.CircleGeometry(CENTER_R, 64).rotateX(-Math.PI / 2), centerMat);
+centerDisc.position.y = 0.012; centerDisc.receiveShadow = true; scene.add(centerDisc);
+const accMat = new THREE.MeshBasicMaterial({ color: NEUTRAL_ACC.clone() });
+const centerRing = new THREE.Mesh(new THREE.RingGeometry(CENTER_R - 0.11, CENTER_R, 64).rotateX(-Math.PI / 2), accMat);
+centerRing.position.y = 0.014; scene.add(centerRing);
+const starShape = new THREE.Shape();
+for (let i = 0; i < 10; i++) {
+  const r = i % 2 ? 0.42 : 1.0, a = Math.PI / 2 + i * Math.PI / 5;
+  i ? starShape.lineTo(r * Math.cos(a), r * Math.sin(a)) : starShape.moveTo(r * Math.cos(a), r * Math.sin(a));
+}
+starShape.closePath();
+const centerStar = new THREE.Mesh(new THREE.ShapeGeometry(starShape).rotateX(-Math.PI / 2), accMat);
+centerStar.position.y = 0.015; scene.add(centerStar);
+let centerControl = 'none';
+
+// powerup spawn points: both ends of the halfway line, where it meets the inner outline
+const PU_SPOTS = [{ x: -(AR - 0.96), z: 0 }, { x: AR - 0.96, z: 0 }];
+const pads = PU_SPOTS.map(sp => {
+  const dm = new THREE.MeshLambertMaterial({ color: NEUTRAL.clone() }), rm = new THREE.MeshBasicMaterial({ color: NEUTRAL_ACC.clone() });
+  const d = new THREE.Mesh(new THREE.CircleGeometry(1.0, 40).rotateX(-Math.PI / 2), dm);
+  d.position.set(sp.x, 0.012, sp.z); d.receiveShadow = true; scene.add(d);
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 40).rotateX(-Math.PI / 2), rm);
+  r.position.set(sp.x, 0.014, sp.z); scene.add(r);
+  return { dm, rm };
+});
+
+/* ---------- fighters ---------- */
+function buildFighter(color, isPlayer) {
+  const g = new THREE.Group();
+  const mk = c => new THREE.MeshLambertMaterial({ color: c, emissive: 0xffffff, emissiveIntensity: 0 });
+  const bodyMat = mk(color);
+  const headMat = mk(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.3));
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.5, 6, 16), bodyMat);
+  body.position.y = 0.62; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 16), headMat);
+  head.position.y = 1.32; head.castShadow = true; g.add(head);
+  const bowMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ea });
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 28, Math.PI).rotateZ(-Math.PI / 2), bowMat);
+  bow.rotation.y = -Math.PI / 2; bow.position.set(0, 0.8, 0.3); bow.castShadow = true; g.add(bow);
+  const str = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), bowMat);
+  str.position.set(0, 0.8, 0.3); g.add(str);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.82, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }));
+  ring.position.y = 0.02; scene.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.66, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.2 }));
+  disc.position.y = 0.015; scene.add(disc);
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }));
+  line.position.y = 0.05; line.visible = false; scene.add(line);
+  const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 16),
+    new THREE.MeshBasicMaterial({ color: 0x3d9bff, transparent: true, opacity: 0.3, depthWrite: false }));
+  shieldMesh.position.y = 0.85; shieldMesh.visible = false; g.add(shieldMesh);
+  scene.add(g);
+  const swMesh = new THREE.Group();                       // sword lives in the scene (not the body group) so it turns independently of facing
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.07, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0xe8eef8 }));
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.3, 4).rotateX(Math.PI / 2).translate(0, 0, 0.15), new THREE.MeshBasicMaterial({ color: 0xe8eef8 }));
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.1), new THREE.MeshBasicMaterial({ color }));
+  guard.position.z = 0.55; blade.position.z = 0.55;
+  swMesh.add(blade, tip, guard); swMesh.userData = { blade, tip };
+  swMesh.visible = false; scene.add(swMesh);
+  return { swMesh, swA: 0, swSpin: false, swCd: 0, shieldMesh, shield: 0, isPlayer, home: isPlayer ? 1 : -1, healing: false, stars: 0, respawn: 0, inv: 0, color, group: g, mats: [bodyMat, headMat], ring, disc, line,
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), face: 0, hp: CFG.hp, charges: CFG.maxArrows,
+    cd: 0, winding: false, wind: 0, aimT: 0, flash: 0, err: 0, shots: 0, hits: 0,
+    baseSpeed: isPlayer ? CFG.playerSpeed : CFG.botSpeed,
+    mod: newMod(), puPicked: false, meteorT: 0, rocketT: 0 };
+}
+const P = buildFighter(COL_P, true);
+const B = buildFighter(COL_B, false);
+
+// my fire range: a short arc (RANGE_ARC_DEG wide) at max range, always centred on the opponent's direction.
+// Clipped to the arena; the opponent's range is never shown.
+const RANGE_ARC_DEG = 10, RANGE_SEGS = 17;
+const rangeMat = new THREE.MeshBasicMaterial({ color: COL_P, transparent: true, opacity: 0.55, depthWrite: false });
+const rangeGeo = new THREE.PlaneGeometry(1, 0.12).rotateX(-Math.PI / 2);
+const rangeSegs = [];
+for (let i = 0; i < RANGE_SEGS; i++) { const m = new THREE.Mesh(rangeGeo, rangeMat); scene.add(m); rangeSegs.push(m); }
+function updateRangeRing() {
+  const r = fireRange(), arc = RANGE_ARC_DEG * Math.PI / 180, inRange = Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z) <= r, show = P.hp > 0 && B.hp > 0 && !inRange;   // hidden once the enemy is in range
+  const a0 = Math.atan2(B.pos.z - P.pos.z, B.pos.x - P.pos.x), len = r * arc / (RANGE_SEGS - 1) * 1.15;
+  for (let i = 0; i < RANGE_SEGS; i++) {
+    const a = a0 + (i / (RANGE_SEGS - 1) - 0.5) * arc, x = P.pos.x + r * Math.cos(a), z = P.pos.z + r * Math.sin(a), m = rangeSegs[i];
+    m.visible = show && arenaDist(x, z) < AR - 0.15;
+    m.position.set(x, 0.017, z); m.rotation.y = -(a + Math.PI / 2); m.scale.x = len;
+  }
+}
+
+/* ---------- arrows & particles ---------- */
+const arrows = [];
+const shaftGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6).rotateX(Math.PI / 2);
+const headGeo = new THREE.ConeGeometry(0.11, 0.26, 8).rotateX(Math.PI / 2).translate(0, 0, 0.55);
+const arrowMat = { [COL_P]: new THREE.MeshBasicMaterial({ color: COL_P }), [COL_B]: new THREE.MeshBasicMaterial({ color: COL_B }) };
+
+function spawnArrow(f, d) {
+  const m = new THREE.Group();
+  m.add(new THREE.Mesh(shaftGeo, arrowMat[f.color]), new THREE.Mesh(headGeo, arrowMat[f.color]));
+  m.rotation.y = Math.atan2(d.x, d.z);
+  const x = f.pos.x + d.x * 0.8, z = f.pos.z + d.z * 0.8;
+  m.position.set(x, 0.85, z);
+  scene.add(m);
+  arrows.push({ m, x, z, dx: d.x, dz: d.z, owner: f, travelled: 0, max: fireRange() + 0.8, speed: projSpeedOf(f) });
+}
+
+const parts = [];
+const pGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+function burst(x, z, color) {
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color: i % 3 ? color : 0xffffff }));
+    m.position.set(x, 0.9, z); scene.add(m);
+    const a = Math.random() * 6.283, s = 2 + Math.random() * 3;
+    parts.push({ m, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 2 + Math.random() * 3, life: 0.5 });
+  }
+}
+
+/* ---------- timed abilities: meteor + rocket ---------- */
+const meteors = [], rockets = [];
+const MET_R = 2.1;                               // meteor blast radius
+function abilityCd(k, n) { return CFG[k + 'Cd'] / (1 + CFG.abilityStackCd * (n - 1)); }   // extra picks: faster casts
+function abilityDmg(f, k) { const n = f.mod[k]; return Math.round((k === 'meteor' ? CFG.meteorDmg : k === 'sword' ? CFG.swordDmg : dmgOf(f)) * (1 + CFG.abilityStackDmg * (n - 1))); }   // extra picks: harder hits
+function trailPart(x, y, z, color) {
+  const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ color }));
+  m.position.set(x, y, z); scene.add(m);
+  parts.push({ m, vx: 0, vz: 0, vy: 0.4, life: 0.35 });
+}
+function castMeteor(f, e) {                      // circle drops on the opponent's current spot; they have to walk out of it
+  const x = e.pos.x, z = e.pos.z;
+  const ringM = new THREE.Mesh(new THREE.RingGeometry(MET_R - 0.1, MET_R, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: f.color, transparent: true, opacity: 0.95, depthWrite: false }));
+  const fillM = new THREE.Mesh(new THREE.CircleGeometry(MET_R, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: f.color, transparent: true, opacity: 0.3, depthWrite: false }));
+  ringM.position.set(x, 0.024, z); fillM.position.set(x, 0.022, z); fillM.scale.set(0.001, 1, 0.001);
+  const rock = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
+  scene.add(ringM, fillM, rock);
+  meteors.push({ owner: f, target: e, x, z, t: 0, ringM, fillM, rock, boom: 0, seen: false });
+}
+function updateMeteors(dt) {
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i];
+    if (m.boom > 0) {                            // impact flash
+      m.boom -= dt; const k = Math.max(0, m.boom / 0.3);
+      m.fillM.material.opacity = 0.7 * k; m.ringM.material.opacity = k;
+      m.ringM.scale.set(1 + (1 - k) * 0.25, 1, 1 + (1 - k) * 0.25);
+      if (m.boom <= 0) { scene.remove(m.ringM, m.fillM); meteors.splice(i, 1); }
+      continue;
+    }
+    m.t += dt;
+    const p = Math.min(1, m.t / CFG.meteorTelegraph), q = p * p;      // circular fill grows to the full radius; the rock falls in
+    m.fillM.scale.set(Math.max(p, 0.001), 1, Math.max(p, 0.001));
+    m.fillM.material.opacity = 0.22 + 0.2 * p;
+    m.rock.position.set(m.x + 5 * (1 - q), 0.5 + 15.5 * (1 - q), m.z - 5 * (1 - q));
+    if (dt > 0) trailPart(m.rock.position.x, m.rock.position.y, m.rock.position.z, 0xffb040);
+    if (p >= 1) {
+      scene.remove(m.rock);
+      const e = m.target;
+      if (state === 'playing' && e.hp > 0 && e.inv <= 0 && Math.hypot(e.pos.x - m.x, e.pos.z - m.z) <= MET_R)
+        hit(e, m.owner, e.pos.x, e.pos.z, abilityDmg(m.owner, 'meteor'), false);
+      for (let k = 0; k < 3; k++) burst(m.x, m.z, k ? 0xff8a3d : 0xffffff);
+      m.boom = 0.3; m.fillM.scale.set(1, 1, 1);
+    }
+  }
+}
+function castRocket(f, e) {                      // homing rocket: speeds up until it connects, cannot be dodged
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.6, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf4f1ea }));
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 10).rotateX(Math.PI / 2).translate(0, 0, 0.43), new THREE.MeshBasicMaterial({ color: f.color }));
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.45), new THREE.MeshBasicMaterial({ color: 0xffb040 }));
+  g.add(body, nose, flame); g.position.set(f.pos.x, 1.0, f.pos.z); scene.add(g);
+  const a0 = Math.atan2(e.pos.x - f.pos.x, e.pos.z - f.pos.z) + (Math.random() < 0.5 ? -1 : 1) * (1.0 + Math.random() * 0.6);   // swoops in from the side
+  rockets.push({ owner: f, target: e, x: f.pos.x, z: f.pos.z, a: a0, t: 0, mesh: g });
+}
+function updateRockets(dt) {
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i], e = r.target;
+    let done = e.hp <= 0;                        // target already knocked out: fizzle
+    if (!done) {
+      r.t += dt;
+      const speed = Math.min(24, 8 + 6 * r.t), steps = Math.max(1, Math.ceil(speed * dt / 0.4)), sdt = dt / steps;
+      for (let s = 0; s < steps && !done; s++) {
+        const want = Math.atan2(e.pos.x - r.x, e.pos.z - r.z), turn = speed / 0.55 * sdt;   // can always turn tight enough to hit
+        r.a += Math.max(-turn, Math.min(turn, wrap(want - r.a)));
+        r.x += Math.sin(r.a) * speed * sdt; r.z += Math.cos(r.a) * speed * sdt;
+        if (Math.hypot(e.pos.x - r.x, e.pos.z - r.z) < 0.85) {
+          if (state === 'playing' && e.inv <= 0) hit(e, r.owner, e.pos.x, e.pos.z, abilityDmg(r.owner, 'rocket'), false);
+          burst(r.x, r.z, 0xffb040); burst(r.x, r.z, 0xffffff);
+          done = true;
+        }
+      }
+    }
+    if (done) { scene.remove(r.mesh); rockets.splice(i, 1); continue; }
+    r.mesh.position.set(r.x, 1.0, r.z); r.mesh.rotation.y = r.a;
+    if (dt > 0) trailPart(r.x - Math.sin(r.a) * 0.5, 1.0, r.z - Math.cos(r.a) * 0.5, i % 2 ? 0xffb040 : 0xdddddd);
+  }
+}
+function clearAbilities() {
+  for (const m of meteors) scene.remove(m.ringM, m.fillM, m.rock);
+  for (const r of rockets) scene.remove(r.mesh);
+  meteors.length = rockets.length = 0;
+}
+
+/* ---------- aiming (predictive lead, no homing) ---------- */
+function leadDir(from, to, tv, s, lead) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const a = tv.x * tv.x + tv.z * tv.z - s * s;
+  const b = 2 * (dx * tv.x + dz * tv.z);
+  const c = dx * dx + dz * dz;
+  let t = NaN;
+  if (Math.abs(a) < 1e-6) t = -c / b;
+  else {
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) {
+      const q = Math.sqrt(disc), t1 = (-b - q) / (2 * a), t2 = (-b + q) / (2 * a);
+      const cand = [t1, t2].filter(v => v > 0);
+      if (cand.length) t = Math.min(...cand);
+    }
+  }
+  if (!(t > 0)) t = Math.sqrt(c) / s;
+  let px = to.x + tv.x * t * lead, pz = to.z + tv.z * t * lead;
+  const pp = { x: px, z: pz }; clampArena(pp, 0.7); px = pp.x; pz = pp.z;
+  const ax = px - from.x, az = pz - from.z, l = Math.hypot(ax, az) || 1;
+  return { x: ax / l, z: az / l };
+}
+function getAim(f, e) {
+  const lead = f.isPlayer ? CFG.lead : 0.2 + 0.5 * CFG.botSkill;
+  const d = leadDir(f.pos, e.pos, e.vel, projSpeedOf(f), lead);
+  if (!f.err) return d;
+  const c = Math.cos(f.err), s = Math.sin(f.err);
+  return { x: d.x * c - d.z * s, z: d.x * s + d.z * c };
+}
+function rayToWall(p, d) {            // distance from p along d to arena edge
+  let t = 0;
+  while (t < 60 && arenaDist(p.x + d.x * t, p.z + d.z * t) < AR) t += 0.2;
+  return t;
+}
+
+/* ---------- powerup-modified stats (each pick stacks) ---------- */
+const PUV = { rate: 0.35, dmg: 0.30, speed: 0.20, regen: 0.40, pspeed: 0.25, hp: 30, ammo: 5 };
+function fireInterval(f) { return CFG.interval / (1 + PUV.rate * f.mod.rate); }
+function dmgOf(f) { return Math.round(CFG.dmg * (1 + PUV.dmg * f.mod.dmg)); }
+function speedOf(f) { return f.baseSpeed * (1 + PUV.speed * f.mod.speed); }
+function regenOf(f) { return CFG.regen + PUV.regen * f.mod.regen; }
+function projSpeedOf(f) { return CFG.arrowSpeed * (1 + PUV.pspeed * f.mod.pspeed); }
+function maxAmmoOf(f) { return CFG.maxArrows + PUV.ammo * f.mod.ammo; }
+function maxHpOf(f) { return CFG.hp + PUV.hp * f.mod.hp; }
+
+/* ---------- game state ---------- */
+let state = 'ready', paused = false;
+
+function resetMatch() {
+  for (const a of arrows) scene.remove(a.m);
+  arrows.length = 0;
+  P.pos.set(0, 0, 9); B.pos.set(0, 0, -9);
+  for (const f of [P, B]) {
+    f.mod = newMod(); f.puPicked = false; f.meteorT = f.rocketT = 0; f.shield = 0; f.swSpin = false;
+    f.vel.set(0, 0, 0); f.hp = maxHpOf(f); f.charges = maxAmmoOf(f); f.cd = 0.4;
+    f.winding = false; f.healing = false; f.stars = 0; f.respawn = 0; f.inv = 0; f.aimT = 0; f.flash = 0; f.err = 0; f.shots = 0; f.hits = 0;
+  }
+  P.face = Math.PI; B.face = 0;
+  clearAbilities(); bot.escape = null;
+  bot.healing = false; bot.dodgeT = 0; bot.puDelay = 0.5; centerControl = 'none'; resetPowerups();
+}
+
+function swordLen(f) { return CFG.swordLen * (1 + 0.12 * (f.mod.sword - 1)); }   // extra picks: longer reach
+function updateSword(f, e, dt) {
+  const m = f.mod.sword, sm = f.swMesh;
+  if (!m || f.hp <= 0) { sm.visible = false; f.swSpin = false; return; }
+  const len = swordLen(f), dx = e.pos.x - f.pos.x, dz = e.pos.z - f.pos.z, d = Math.hypot(dx, dz), bearing = Math.atan2(dx, dz);
+  f.swCd -= dt;
+  if (e.hp > 0 && d <= len + 0.5) {            // enemy touching the tip: spin, and hit each time the blade sweeps past
+    if (!f.swSpin) { f.swSpin = true; f.swA = bearing; }
+    const step = CFG.swordSpin * Math.PI * 2 * dt, prev = f.swA;
+    f.swA += step;
+    const delta = (((bearing - prev) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (delta <= step && f.swCd <= 0 && state === 'playing' && e.inv <= 0) {
+      f.swCd = 0.3;
+      hit(e, f, e.pos.x, e.pos.z, abilityDmg(f, 'sword'), false);
+    }
+  } else {                                     // otherwise it just points at the enemy, no spinning
+    f.swSpin = false;
+    const turn = 14 * dt; f.swA += Math.max(-turn, Math.min(turn, wrap(bearing - f.swA)));
+  }
+  sm.visible = true;
+  sm.position.set(f.pos.x, 0.85, f.pos.z); sm.rotation.y = f.swA;
+  const { blade, tip } = sm.userData;
+  blade.scale.z = len - 0.3 - 0.55; tip.position.z = len - 0.3;   // blade runs from the guard to the tip cone
+}
+
+function stepFighter(f, e, inp, dt) {
+  if (f.hp <= 0) {                             // knocked out: wait, then respawn
+    f.vel.set(0, 0, 0); f.winding = false; f.healing = false; f.aimT = 0; f.swMesh.visible = false; f.swSpin = false;
+    f.respawn -= dt; if (f.respawn <= 0) respawn(f);
+    return;
+  }
+  f.inv = Math.max(0, f.inv - dt);
+  f.shield = Math.max(0, f.shield - dt);
+  if (f.mod.hpregen > 0) f.hp = Math.min(maxHpOf(f), f.hp + maxHpOf(f) * CFG.hpRegen * f.mod.hpregen * dt);   // always on, stacks with the heal zone
+  if (e.hp > 0) {                              // timed abilities from powerups
+    if (f.mod.meteor > 0) { f.meteorT -= dt; if (f.meteorT <= 0) { castMeteor(f, e); f.meteorT = abilityCd('meteor', f.mod.meteor); } }
+    if (f.mod.rocket > 0) { f.rocketT -= dt; if (f.rocketT <= 0) { castRocket(f, e); f.rocketT = abilityCd('rocket', f.mod.rocket); } }
+  }
+  const moving = inp.m > 0;
+  const sp = speedOf(f) * Math.min(1, inp.m * 1.25);
+  const k = 1 - Math.exp(-dt * 14);
+  f.vel.x += (inp.x * sp - f.vel.x) * k;
+  f.vel.z += (inp.z * sp - f.vel.z) * k;
+  f.pos.addScaledVector(f.vel, dt);
+  clampArena(f.pos, 0.75);
+  updateSword(f, e, dt);
+  // healing inside your own zone (player: bottom end, bot: top end)
+  f.healing = f.hp > 0 && f.hp < maxHpOf(f) && f.pos.z * f.home >= HEAL_Z;
+  if (f.healing) {
+    f.hp = Math.min(maxHpOf(f), f.hp + maxHpOf(f) * CFG.healRate * dt);
+    f.healT = (f.healT || 0) + dt;
+    if (f.healT >= 0.2) { f.healT = 0; healFx(f.pos.x, f.pos.z); }   // rising green plus signs
+  }
+
+  const still = !moving && Math.hypot(f.vel.x, f.vel.z) < 0.7;
+  f.charges = Math.min(maxAmmoOf(f), f.charges + regenOf(f) * dt);
+  f.cd -= dt;
+  const alive = f.hp > 0 && e.hp > 0;
+  // aim-line fade-in progress: runs once after stopping, then stays full while standing still
+  f.aimT = (still && alive) ? Math.min(1, f.aimT + dt / Math.max(CFG.windup, 0.01)) : 0;
+
+  const inRange = Math.hypot(e.pos.x - f.pos.x, e.pos.z - f.pos.z) <= fireRange();
+  if (f.winding) {
+    if (!still || !alive || !inRange) { f.winding = false; f.cd = 0; }
+    else { f.wind -= dt; if (f.wind <= 0) { fire(f, e); f.winding = false; } }
+  } else if (still && alive && inRange && f.cd <= 0 && f.charges >= 1) {
+    f.winding = true; f.wind = Math.min(CFG.windup, fireInterval(f) * 0.5); f.cd = fireInterval(f);
+    f.err = f.isPlayer ? 0 : (Math.random() * 2 - 1) * (10 - 8 * CFG.botSkill) * Math.PI / 180;
+  }
+}
+function fire(f, e) {
+  const d = getAim(f, e);
+  spawnArrow(f, d);
+  f.charges -= 1; f.shots++;
+}
+
+function hit(target, shooter, x, z, amount, counts = true) {   // counts=false for meteors/rockets (not arrow accuracy)
+  if (target.shield > 0) { burst(x, z, 0x3d9bff); floatText('BLOCKED', x, z, '#7cc0ff'); return; }   // shield: immune to everything
+  const dmg = amount ?? dmgOf(shooter);
+  target.hp = Math.max(0, target.hp - dmg);
+  if (counts) shooter.hits++;
+  target.flash = 1;
+  burst(x, z, target.color);
+  floatText('-' + dmg, x, z, target.isPlayer ? '#ff7b88' : '#ffffff');
+  if (target.hp <= 0 && state === 'playing') knockout(target, shooter);
+}
+function knockout(victim, killer) {            // no defeat: the killer scores stars, the victim respawns
+  victim.respawn = CFG.respawnTime;
+  const before = killer.stars;
+  killer.stars = Math.min(CFG.starGoal, killer.stars + CFG.killStars);
+  starFx(victim.pos.x, victim.pos.z, killer.isPlayer ? '#4d85ff' : '#ff5566', Math.round(killer.stars - before));
+  burst(victim.pos.x, victim.pos.z, victim.color); burst(victim.pos.x, victim.pos.z, 0xffffff);
+}
+function respawn(f) {                          // back in own heal zone, briefly invulnerable
+  f.hp = maxHpOf(f); f.inv = CFG.spawnShield; f.cd = 0.4;
+  f.pos.set(0, 0, f.home * (HEAL_Z + 1.25)); f.vel.set(0, 0, 0);
+  f.face = f.home > 0 ? Math.PI : 0;
+}
+
+/* ---------- bot (deliberately easy) ---------- */
+const bot = { healing: false, puDelay: 0, dodgeT: 0, dodgeDir: { x: 0, z: 0 }, escape: null, escapeDelay: 0 };
+// Bot movement = a goal (priority: heal when critical > a powerup every cycle > hold the star circle) plus modifiers.
+// Dodges and meteor escapes are blended with a component toward the goal, so they never stall its progress.
+function botGoal(dt) {
+  const maxHp = maxHpOf(B);
+  if (B.hp < maxHp * 0.45) bot.healing = true; else if (B.hp >= maxHp - 0.5) bot.healing = false;   // once it retreats, it stays until fully healed
+  if (B.hp < maxHp - 0.5 && B.pos.z * B.home >= HEAL_Z) bot.healing = true;                          // and never walks out of the zone hurt
+  if (!B.puPicked && pu.items.length && !bot.healing) {
+    bot.puDelay -= dt;
+    if (bot.puDelay <= 0) {                      // go for the powerup it is most likely to win
+      let best = null, bs = 1e9;
+      for (const it of pu.items) {
+        const db = Math.hypot(it.x - B.pos.x, it.z - B.pos.z);
+        const dp = (P.puPicked || P.hp <= 0) ? 0 : Math.hypot(it.x - P.pos.x, it.z - P.pos.z);
+        if (db - dp < bs) { bs = db - dp; best = it; }
+      }
+      if (best) return { x: best.x, z: best.z, tol: 0.3 };
+    }
+  }
+  if (bot.healing) return { x: 0, z: -(HEAL_Z + 1.2), tol: 0.6 };
+  return { x: 0, z: 0, tol: 1.3 };               // take the centre and stay planted on the star
+}
+function withProgress(d, g, minDot) {            // make sure direction d still has a forward component toward goal direction g
+  const dot = d.x * g.x + d.z * g.z;
+  if (dot >= minDot) return d;
+  const k = minDot - dot, x = d.x + g.x * k, z = d.z + g.z * k, l = Math.hypot(x, z) || 1;
+  return { x: x / l, z: z / l };
+}
+function botDodge(dt, g) {
+  bot.dodgeT = Math.max(0, bot.dodgeT - dt);
+  if (B.hp <= 0 || B.inv > 0 || B.shield > 0) return;   // no need to dodge while invulnerable
+  for (const a of arrows) {
+    if (a.owner !== P || a.seen) continue;
+    const rx = B.pos.x - a.x, rz = B.pos.z - a.z;
+    const along = rx * a.dx + rz * a.dz;
+    if (along <= 0 || along / a.speed > 1.0) continue;        // already past, or still too far to react to
+    a.seen = true;                                              // decide once per arrow
+    const cross = rx * a.dz - rz * a.dx;                        // signed distance from the arrow's line
+    if (Math.abs(cross) > 1.0) continue;                        // it would miss anyway
+    if (Math.random() >= CFG.botDodge) continue;
+    let sg = cross >= 0 ? 1 : -1;                               // step away from the arrow's line...
+    if (g && Math.abs(cross) < 0.5) {                           // ...but on a close call, pick the side that also advances toward the goal
+      const side = a.dz * g.x - a.dx * g.z;
+      if (Math.abs(side) > 0.05) sg = side > 0 ? 1 : -1;
+    } else if (Math.abs(cross) < 0.15) sg = Math.random() < 0.5 ? 1 : -1;
+    let dx = a.dz * sg, dz = -a.dx * sg;
+    if (arenaDist(B.pos.x + dx * 1.6, B.pos.z + dz * 1.6) > AR - 0.9) { dx = -dx; dz = -dz; }   // don't dodge into a wall
+    bot.dodgeDir = { x: dx, z: dz }; bot.dodgeT = 0.5;
+  }
+  for (const m of meteors) {                                    // meteor circle on the bot: sometimes it walks out in time
+    if (m.owner !== P || m.seen || m.boom > 0) continue;
+    m.seen = true;
+    if (Math.random() < CFG.botDodge) { bot.escape = m; bot.escapeDelay = 0.15 + Math.random() * 0.25; }
+  }
+}
+function botThink(dt) {
+  const goal = botGoal(dt);
+  let g = null;                                                 // unit vector toward the goal (null once it has arrived)
+  { const dx = goal.x - B.pos.x, dz = goal.z - B.pos.z, d = Math.hypot(dx, dz); if (d > goal.tol) g = { x: dx / d, z: dz / d }; }
+  botDodge(dt, g);
+
+  if (bot.escape) {
+    const m = bot.escape;
+    if (!meteors.includes(m) || m.boom > 0) bot.escape = null;
+    else if ((bot.escapeDelay -= dt) <= 0) {
+      let dx = B.pos.x - m.x, dz = B.pos.z - m.z, d = Math.hypot(dx, dz);
+      if (d > MET_R + 0.5) bot.escape = null;
+      else {
+        let e;
+        if (d < 0.3) e = g || { x: 1, z: 0 };                   // standing dead centre: any way out will do, prefer toward the goal
+        else {
+          e = { x: dx / d, z: dz / d };
+          if (g && e.x * g.x + e.z * g.z < 0.2) {               // goal is behind the circle: slide around it toward the goal
+            const tx = -e.z, tz = e.x, s = (tx * g.x + tz * g.z) >= 0 ? 1 : -1;
+            const x = e.x * 0.7 + tx * s * 0.7, z = e.z * 0.7 + tz * s * 0.7, l = Math.hypot(x, z);
+            e = { x: x / l, z: z / l };
+          }
+        }
+        if (arenaDist(B.pos.x + e.x * 1.5, B.pos.z + e.z * 1.5) > AR - 0.8) e = { x: -e.x, z: -e.z };   // not into a wall
+        return { x: e.x, z: e.z, m: 1 };
+      }
+    }
+  }
+  if (bot.dodgeT > 0) {
+    const d = g ? withProgress(bot.dodgeDir, g, 0.4) : bot.dodgeDir;   // angled, never purely sideways
+    return { x: d.x, z: d.z, m: 1 };
+  }
+  return g ? { x: g.x, z: g.z, m: 1 } : { x: 0, z: 0, m: 0 };
+}
+
+/* ---------- input ---------- */
+const JR = 52;
+const joy = { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
+const base = $('joyBase'), knob = $('joyKnob');
+const keys = new Set();
+addEventListener('keydown', e => { keys.add(e.key.toLowerCase()); });
+addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); });
+screenEl.addEventListener('pointerdown', e => {
+  if (e.target.closest('[data-ui]') || joy.active) return;
+  const r = screenEl.getBoundingClientRect();
+  Object.assign(joy, { active: true, id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, dx: 0, dy: 0 });
+  screenEl.setPointerCapture(e.pointerId);
+  drawJoy();
+});
+screenEl.addEventListener('pointermove', e => {
+  if (!joy.active || e.pointerId !== joy.id) return;
+  const r = screenEl.getBoundingClientRect();
+  let dx = e.clientX - r.left - joy.ox, dy = e.clientY - r.top - joy.oy;
+  const len = Math.hypot(dx, dy);
+  if (len > JR) { dx = dx / len * JR; dy = dy / len * JR; }   // base stays where you tapped; knob is clamped to its rim
+  joy.dx = dx; joy.dy = dy; drawJoy();
+});
+const endJoy = e => { if (e.pointerId !== joy.id) return; joy.active = false; base.style.display = knob.style.display = 'none'; };
+screenEl.addEventListener('pointerup', endJoy);
+screenEl.addEventListener('pointercancel', endJoy);
+function drawJoy() {
+  base.style.display = knob.style.display = 'block';
+  base.style.left = joy.ox + 'px'; base.style.top = joy.oy + 'px';
+  knob.style.left = (joy.ox + joy.dx) + 'px'; knob.style.top = (joy.oy + joy.dy) + 'px';
+}
+function playerInput() {
+  let x = 0, z = 0, m = 0;
+  if (joy.active) {
+    const len = Math.hypot(joy.dx, joy.dy);
+    m = Math.min(1, len / JR);
+    if (m >= 0.2) { x = joy.dx / len; z = joy.dy / len; } else m = 0;
+  }
+  const kx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+  const kz = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+  if (kx || kz) { const l = Math.hypot(kx, kz); x = kx / l; z = kz / l; m = 1; }
+  return { x, z, m };
+}
+
+/* ---------- HUD / ui ---------- */
+const tmpV = new THREE.Vector3();
+
+function floatText(txt, x, z, color) {
+  tmpV.set(x, 1.8, z).project(camera);
+  const w = screenEl.clientWidth, h = screenEl.clientHeight;
+  const d = document.createElement('div');
+  d.className = 'float'; d.textContent = txt; d.style.color = color;
+  d.style.left = ((tmpV.x * 0.5 + 0.5) * w) + 'px'; d.style.top = ((1 - (tmpV.y * 0.5 + 0.5)) * h) + 'px';
+  screenEl.appendChild(d);
+  d.addEventListener('animationend', () => d.remove());
+}
+
+// one star per point gained; bursts (kills) fan out so they are easy to see
+function starFx(x, z, color, n) {
+  tmpV.set(x, 1.6, z).project(camera);
+  const px = (tmpV.x * 0.5 + 0.5) * screenEl.clientWidth, py = (1 - (tmpV.y * 0.5 + 0.5)) * screenEl.clientHeight;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'starfx'; d.textContent = '★'; d.style.color = color;
+    d.style.left = px + 'px'; d.style.top = py + 'px';
+    if (n > 1) {
+      const a = i / n * Math.PI * 2 + Math.random() * 0.5, r = 42 + Math.random() * 38;
+      d.style.setProperty('--dx', Math.cos(a) * r + 'px'); d.style.setProperty('--dy', Math.sin(a) * r * 0.8 + 'px');
+      d.style.animationDelay = i * 22 + 'ms';
+    } else { d.style.setProperty('--dx', '0px'); d.style.setProperty('--dy', '0px'); }
+    screenEl.appendChild(d);
+    d.addEventListener('animationend', () => d.remove());
+  }
+}
+
+/* ---------- powerups ---------- */
+function arrowPath(cx, top, h) { return `<path d="M${cx} ${top}l3 4.6h-2v${h - 4.6}h-2v-${h - 4.6}h-2z"/>`; }
+const ICONS = {
+  rate: c => `<g fill="${c}">${arrowPath(12, 2, 19)}${arrowPath(5, 7, 14)}${arrowPath(19, 7, 14)}</g>`,                       // volley of arrows
+  dmg: c => `<g fill="${c}"><path d="M12 1.5l5.2 8.2-5.2-1.8-5.2 1.8z"/><rect x="11" y="8" width="2" height="9.5" rx="1"/><path d="M4 18.5l2.1-2.1 1.4 1.4-2.1 2.1zM20 18.5l-2.1-2.1-1.4 1.4 2.1 2.1zM12 19.6h0M10.8 19.5h2.4V23h-2.4z"/></g>`,   // broadhead arrow with impact marks
+  speed: c => `<g fill="${c}"><path d="M9.5 3h6v9.2l4.6 2.3c1 .5 1.6 1.4 1.6 2.5V19H9.5z"/><rect x="1.5" y="6.2" width="5.2" height="1.8" rx=".9"/><rect x="3.2" y="10.4" width="3.5" height="1.8" rx=".9"/><rect x=".8" y="14.6" width="5.9" height="1.8" rx=".9"/></g>`,   // boot with speed lines
+  regen: c => `<path d="M19.2 12a7.2 7.2 0 1 1-2.4-5.35" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round"/><path fill="${c}" d="M19.4 10.4L18.9 4.4 14.7 8.9z"/><path fill="${c}" d="M12 7.6l3.2 7.9H8.8z"/>`,  // arrow + refresh loop
+  pspeed: c => `<g fill="${c}" transform="rotate(45 12 12)"><path d="M12 1.2l4.2 6.2h-3.2V15h-2V7.4H7.8z"/><rect x="5.4" y="12" width="1.8" height="9.5" rx=".9"/><rect x="16.8" y="12" width="1.8" height="9.5" rx=".9"/><rect x="11" y="17" width="2" height="5.5" rx="1"/></g>`,   // fast arrow with streaks
+  ammo: c => `<g fill="${c}" transform="rotate(-16 12 12)"><path d="M9.5 2.6l2.2 4.6H7.3z"/><path d="M12 1.4l2.2 4.6H9.8z"/><path d="M14.5 2.6l2.2 4.6h-4.4z"/><rect x="9.05" y="7" width=".9" height="5"/><rect x="11.55" y="6" width=".9" height="6"/><rect x="14.05" y="7" width=".9" height="5"/><path d="M6 11.5h12l-1.4 10a1.5 1.5 0 0 1-1.5 1.3H8.9a1.5 1.5 0 0 1-1.5-1.3z"/><rect x="6.5" y="15" width="11" height="1.4" fill="#14151a" opacity=".55"/></g>`,   // quiver full of arrows
+  meteor: c => `<g fill="${c}" transform="translate(12 12) scale(1.18) translate(-12 -12) rotate(45 12 12)"><circle cx="12" cy="17" r="5.2"/><path d="M7.4 13.5L12 1.2l4.6 12.3z" opacity=".85"/><path d="M10 12L12 5.5 14 12z" fill="#14151a" opacity=".25"/><circle cx="10.4" cy="17.6" r="1.1" fill="#14151a" opacity=".4"/><circle cx="13.6" cy="15.6" r=".8" fill="#14151a" opacity=".4"/></g>`,   // falling fireball
+  rocket: c => `<g fill="${c}" transform="rotate(45 12 12)"><path d="M12 1.2c2.9 2.3 4.1 5.3 4.1 8.8v6H7.9v-6c0-3.5 1.2-6.5 4.1-8.8z"/><circle cx="12" cy="9" r="1.9" fill="#14151a"/><path d="M7.9 12.5L4.3 17v3.2l3.6-2.6z"/><path d="M16.1 12.5l3.6 4.5v3.2l-3.6-2.6z"/><path d="M9.7 16.6h4.6L12 22.6z" opacity=".85"/></g>`,   // rocket
+  sword: c => `<path d="M19.6 12a7.6 7.6 0 1 1-2.5-5.6" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" opacity=".75"/><path fill="${c}" d="M20 3.8l.2 5.2-4.5-.9z"/><g fill="${c}"><path d="M12 3.2l1.5 1.7v8.1h-3V4.9z"/><rect x="8.4" y="13" width="7.2" height="1.7" rx=".8"/><rect x="11.1" y="14.7" width="1.8" height="3.6"/><circle cx="12" cy="19.2" r="1.2"/></g>`,   // sword inside a spin arrow
+  hpregen: c => `<path fill="${c}" d="M12 21.2C6 16.9 3 13.3 3 9.6A4.6 4.6 0 0 1 12 7.8 4.6 4.6 0 0 1 21 9.6c0 3.7-3 7.3-9 11.6z"/><path d="M3.6 12.2h4.4l1.5-2.8 2.3 5.6 1.7-3.6h6.9" fill="none" stroke="#14151a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,   // heart with a pulse line
+  shield: c => `<path fill="${c}" d="M12 1.8l8.3 3v6.3c0 5.2-3.4 9.2-8.3 11.1-4.9-1.9-8.3-5.9-8.3-11.1V4.8z"/><path fill="#14151a" opacity=".3" d="M12 4.2v15.4c3.5-1.7 5.9-4.6 5.9-8.5V6.6z"/>`,   // shield
+  stars: c => `<path fill="${c}" d="M12 1.6l2.9 6.5 7.1.7-5.3 4.7 1.5 6.9L12 16.8l-6.2 3.6 1.5-6.9L2 8.8l7.1-.7z"/>`,   // star
+  hp: c => `<path fill="${c}" d="M12 21.2C6 16.9 3 13.3 3 9.6A4.6 4.6 0 0 1 12 7.8 4.6 4.6 0 0 1 21 9.6c0 3.7-3 7.3-9 11.6z"/><path fill="#14151a" d="M11 9.6h2v2.4h2.4v2H13v2.4h-2V14H8.6v-2H11z"/>`,   // heart with a plus
+};
+const PU = {
+  rate:   { name: 'FIRE RATE',   color: '#ff8a1f' },
+  dmg:    { name: 'DAMAGE',      color: '#ff4d5e' },
+  speed:  { name: 'MOVE SPEED',  color: '#2bd4ff' },
+  regen:  { name: 'ARROW REGEN', color: '#a56bff' },
+  pspeed: { name: 'ARROW SPEED', color: '#ffe14d' },
+  hp:     { name: 'MAX HEALTH',  color: '#35e07a' },
+  ammo:   { name: 'MAX AMMO',    color: '#dfe6f2' },
+  meteor: { name: 'METEOR',      color: '#ff5fc4' },
+  rocket: { name: 'ROCKET',      color: '#7f95ff' },
+  sword:  { name: 'SWORD',       color: '#22d3b0' },
+  hpregen:{ name: 'HP REGEN',    color: '#b6f23a' },
+  shield: { name: 'SHIELD',      color: '#3d9bff' },
+  stars:  { name: '+10 STARS',   color: '#ffc928' },
+};
+for (const k in PU) { PU[k].c = new THREE.Color(PU[k].color); PU[k].tint = PU[k].c.clone().lerp(GROUND_C, 0.6); }
+const PU_KEYS = Object.keys(PU), PU_CIRC = 2 * Math.PI * 29, PICK_R = 1.25;
+const pu = { items: [], timer: CFG.puFirst };
+const iconSVG = (type, c) => `<svg viewBox="0 0 24 24">${ICONS[type](c)}</svg>`;
+
+function puMarkup(type) {
+  const c = PU[type].color;
+  return `<div class="puin pop"><svg viewBox="-32 -32 64 64" width="62" height="62">
+    <circle r="26" fill="rgba(18,19,24,.88)" stroke="${c}" stroke-opacity=".4" stroke-width="1.5"/>
+    <circle r="29" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="4"/>
+    <circle class="prog" r="29" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="${PU_CIRC}" stroke-dashoffset="0"/>
+    <g transform="translate(-15.5 -15.5) scale(1.29)">${ICONS[type](c)}</g></svg></div>`;
+}
+function spawnPowerups() {
+  const keys = PU_KEYS.slice().sort(() => Math.random() - 0.5);
+  PU_SPOTS.forEach((sp, i) => {
+    const el = document.createElement('div');
+    el.className = 'pu'; el.innerHTML = puMarkup(keys[i]); screenEl.appendChild(el);
+    pu.items.push({ type: keys[i], spot: i, x: sp.x, z: sp.z, life: CFG.puLife, el, prog: el.querySelector('.prog'), phase: Math.random() * 6 });
+  });
+  P.puPicked = B.puPicked = false;                      // one pick per player per cycle
+  bot.puDelay = 0.2 + Math.random() * 0.35;             // short reaction time, then it always goes for one
+}
+function removePowerup(it, taken) {
+  it.el.classList.add(taken ? 'take' : 'expire');
+  setTimeout(() => it.el.remove(), 380);
+  pu.items.splice(pu.items.indexOf(it), 1);
+  if (!pu.items.length) pu.timer = CFG.puInterval;      // next cycle starts once everything is gone
+}
+function pickup(f, it) {
+  const p = PU[it.type];
+  f.puPicked = true; f.mod[it.type]++;
+  if ((it.type === 'meteor' || it.type === 'rocket') && f.mod[it.type] === 1) f[it.type + 'T'] = CFG.abilityFirst;
+  if (it.type === 'shield') f.shield = CFG.shieldTime;
+  if (it.type === 'stars') {
+    const before = f.stars; f.stars = Math.min(CFG.starGoal, f.stars + CFG.starsGain);
+    starFx(f.pos.x, f.pos.z, f.isPlayer ? '#4d85ff' : '#ff5566', Math.round(f.stars - before));
+  }
+  if (it.type === 'hp') f.hp += PUV.hp;                 // new max health also comes filled
+  burst(it.x, it.z, p.color);
+  tmpV.set(f.pos.x, 1.9, f.pos.z).project(camera);
+  const d = document.createElement('div');
+  d.className = 'puname'; d.textContent = p.name; d.style.color = p.color;
+  const sw = screenEl.clientWidth;
+  d.style.left = Math.max(70, Math.min(sw - 70, (tmpV.x * 0.5 + 0.5) * sw)) + 'px';   // keep the label inside the frame
+  d.style.top = ((1 - (tmpV.y * 0.5 + 0.5)) * screenEl.clientHeight) + 'px';
+  screenEl.appendChild(d);
+  d.addEventListener('animationend', () => d.remove());
+  removePowerup(it, true);
+}
+function updatePowerups(dt) {
+  if (!pu.items.length) { pu.timer -= dt; if (pu.timer <= 0) spawnPowerups(); return; }
+  for (let i = pu.items.length - 1; i >= 0; i--) {
+    const it = pu.items[i]; it.life -= dt;
+    let best = null, bd = PICK_R;
+    for (const f of [P, B]) {
+      if (f.hp <= 0 || f.puPicked) continue;
+      const d = Math.hypot(f.pos.x - it.x, f.pos.z - it.z);
+      if (d < bd) { bd = d; best = f; }
+    }
+    if (best) pickup(best, it); else if (it.life <= 0) removePowerup(it, false);
+  }
+}
+function resetPowerups() {
+  for (const it of pu.items) it.el.remove();
+  pu.items.length = 0; pu.timer = CFG.puFirst;
+}
+function updatePowerupViews(now) {
+  const w = screenEl.clientWidth, h = screenEl.clientHeight;
+  for (const it of pu.items) {
+    tmpV.set(it.x, 0, it.z).project(camera);
+    const bob = Math.sin(now / 320 + it.phase) * 5;
+    it.el.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * w}px, ${(1 - (tmpV.y * 0.5 + 0.5)) * h - 36 + bob}px) translate(-50%, -50%)`;
+    const frac = Math.max(0, it.life / CFG.puLife);
+    it.prog.setAttribute('stroke-dashoffset', (PU_CIRC * (1 - frac)).toFixed(1));
+    it.el.classList.toggle('warn', it.life < 3);
+  }
+  PU_SPOTS.forEach((sp, i) => {                         // ground pad takes on the powerup's colour while one is there
+    const it = pu.items.find(x => x.spot === i), pad = pads[i];
+    pad.rm.color.lerp(it ? PU[it.type].c : NEUTRAL_ACC, 0.25);
+    pad.dm.color.lerp(it ? PU[it.type].tint : NEUTRAL, 0.25);
+  });
+  const key = PU_KEYS.map(k => P.mod[k]).join(',');     // my build, as small icon chips above the arrow count
+  if (key !== updatePowerupViews.key) {
+    updatePowerupViews.key = key;
+    $('build').innerHTML = PU_KEYS.filter(k => P.mod[k] > 0 && k !== 'shield' && k !== 'stars').map(k => {
+      const c = PU[k].color;
+      if (k !== 'meteor' && k !== 'rocket') return `<div class="chip" style="--c:${c}">${iconSVG(k, c)}<b>${P.mod[k]}</b></div>`;
+      return `<div class="chip timed" data-k="${k}" style="--c:${c}">
+        <svg viewBox="-20 -20 40 40"><circle r="17" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="3"/>
+        <circle class="cp" r="17" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="106.8" stroke-dashoffset="106.8"/></svg>
+        ${iconSVG(k, c).replace('<svg ', '<svg class="ico" ')}<b>${P.mod[k]}</b></div>`;
+    }).join('');
+  }
+  for (const k of ['meteor', 'rocket']) {               // radial fill = progress to the next cast
+    if (!P.mod[k]) continue;
+    const cp = $('build').querySelector(`[data-k="${k}"] .cp`);
+    if (cp) cp.setAttribute('stroke-dashoffset', (106.8 * (1 - Math.max(0, Math.min(1, 1 - P[k + 'T'] / abilityCd(k, P.mod[k]))))).toFixed(1));
+  }
+}
+
+function healFx(x, z) {
+  tmpV.set(x, 1.0, z).project(camera);
+  const d = document.createElement('div');
+  d.className = 'healfx'; d.textContent = '+';
+  d.style.left = ((tmpV.x * 0.5 + 0.5) * screenEl.clientWidth + (Math.random() - 0.5) * 30) + 'px';
+  d.style.top = ((1 - (tmpV.y * 0.5 + 0.5)) * screenEl.clientHeight + 6) + 'px';
+  screenEl.appendChild(d);
+  d.addEventListener('animationend', () => d.remove());
+}
+
+function updateHUD() {
+  $('hpP').style.width = (P.hp / maxHpOf(P) * 100) + '%';
+  $('hpE').style.width = (B.hp / maxHpOf(B) * 100) + '%';
+  $('hpnP').textContent = Math.ceil(P.hp); $('hpnB').textContent = Math.ceil(B.hp);
+  // HP bars live on the characters: opponent's above its head, mine underneath my feet
+  const sw = screenEl.clientWidth, sh = screenEl.clientHeight;
+  for (const [id, x, y, z, show] of [['hpfP', P.pos.x, 0, P.pos.z + 1.15, P.hp > 0], ['hpfB', B.pos.x, 2.0, B.pos.z, B.hp > 0]]) {
+    const el = $(id); el.style.display = show ? 'block' : 'none';
+    if (!show) continue;
+    tmpV.set(x, y, z).project(camera);
+    el.style.transform = `translate(${(tmpV.x * 0.5 + 0.5) * sw}px, ${(1 - (tmpV.y * 0.5 + 0.5)) * sh}px) translate(-50%, -50%)`;
+  }
+  $('sP').style.width = (P.stars / CFG.starGoal * 100) + '%';
+  $('sB').style.width = (B.stars / CFG.starGoal * 100) + '%';
+  $('sPn').textContent = Math.floor(P.stars) + ' ★';
+  $('sBn').textContent = '★ ' + Math.floor(B.stars);
+  // arrow tip fills bottom-to-top as the next arrow refills; number is the current count
+  const full = P.charges >= maxAmmoOf(P), frac = full ? 1 : P.charges - Math.floor(P.charges);
+  $('tipFill').style.clipPath = `inset(${(1 - frac) * 100}% 0 0 0)`;
+  $('ammoN').textContent = Math.floor(P.charges);
+  $('ammo').classList.toggle('full', full);
+  $('ammo').classList.toggle('empty', P.charges < 1);
+}
+
+const ov = $('overlay');
+function showOverlay(title, sub, btn) {
+  $('ovTitle').textContent = title; $('ovSub').innerHTML = sub; $('ovBtn').textContent = btn;
+  ov.classList.remove('hidden');
+}
+function endMatch(won, why) {
+  if (state !== 'playing') return;
+  state = 'over';
+  setTimeout(() => {
+    const acc = P.shots ? Math.round(P.hits / P.shots * 100) : 0;
+    showOverlay(won ? 'VICTORY' : 'DEFEATED',
+      `${why}<br>Stars: ${Math.floor(P.stars)} (you) – ${Math.floor(B.stars)} (bot)<br>Your accuracy: ${acc}% (${P.hits}/${P.shots})`,
+      'PLAY AGAIN');
+  }, 900);
+}
+$('ovBtn').addEventListener('click', () => { resetMatch(); ov.classList.add('hidden'); state = 'playing'; });
+
+// tuning panel
+const panel = $('panel');
+const sliders = [
+  ['Lead (% of full prediction)', 'lead', 0, 1, 0.05, v => Math.round(v * 100) + '%'],
+  ['Arrow speed', 'arrowSpeed', 6, 28, 0.1, v => v.toFixed(1) + ' u/s'],
+  ['Fire interval', 'interval', 0.3, 2, 0.05, v => v.toFixed(2) + ' s'],
+  ['Wind-up telegraph', 'windup', 0, 0.6, 0.05, v => v.toFixed(2) + ' s'],
+  ['Fire range (% of arena length)', 'rangeFrac', 0.2, 1, 0.01, v => Math.round(v * 100) + '%'],
+  ['Heal rate (in own zone)', 'healRate', 0, 0.4, 0.01, v => Math.round(v * 100) + '%/s'],
+  ['Bot dodge chance', 'botDodge', 0, 1, 0.05, v => Math.round(v * 100) + '%'],
+  ['Bot skill', 'botSkill', 0, 1, 0.05, v => Math.round(v * 100) + '%'],
+];
+for (const [label, key, min, max, step, fmt] of sliders) {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<label><span>${label}</span><span></span></label><input type="range" min="${min}" max="${max}" step="${step}" value="${CFG[key]}">`;
+  const val = row.querySelector('label span:last-child'), inp = row.querySelector('input');
+  val.textContent = fmt(CFG[key]);
+  inp.addEventListener('input', () => { CFG[key] = +inp.value; val.textContent = fmt(CFG[key]); });
+  panel.appendChild(row);
+}
+$('gear').addEventListener('click', () => { panel.classList.toggle('open'); paused = panel.classList.contains('open'); });
+
+/* ---------- main loop ---------- */
+function resize() {
+  const w = screenEl.clientWidth, h = screenEl.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+// fixed camera: whole arena in view, bottom ~25% of the screen left free for the joystick thumb
+camera.position.set(0, 24.7, 21.7);
+camera.lookAt(0, 0, 4.0);
+new ResizeObserver(resize).observe(screenEl); resize();
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (paused) dt = 0;
+
+  if (state === 'playing') {
+    stepFighter(P, B, playerInput(), dt);
+    stepFighter(B, P, botThink(dt), dt);
+    updatePowerups(dt);
+    // centre circle: stars for whoever holds it alone
+    const inP = P.hp > 0 && Math.hypot(P.pos.x, P.pos.z) < CENTER_R, inB = B.hp > 0 && Math.hypot(B.pos.x, B.pos.z) < CENTER_R;
+    centerControl = inP && inB ? 'both' : inP ? 'p' : inB ? 'b' : 'none';
+    for (const [f, on, col] of [[P, centerControl === 'p', '#4d85ff'], [B, centerControl === 'b', '#ff5566']]) {
+      if (!on) continue;
+      const before = Math.floor(f.stars);
+      f.stars = Math.min(CFG.starGoal, f.stars + CFG.starRate * dt);
+      if (Math.floor(f.stars) > before) starFx(f.pos.x, f.pos.z, col, 1);
+    }
+    if (P.stars >= CFG.starGoal) endMatch(true, 'Reached ' + CFG.starGoal + ' stars');
+    else if (B.stars >= CFG.starGoal) endMatch(false, 'Bot reached ' + CFG.starGoal + ' stars');
+    // keep fighters from overlapping
+    const sx = B.pos.x - P.pos.x, sz = B.pos.z - P.pos.z, sd = Math.hypot(sx, sz);
+    if (sd < 1.1 && sd > 0.001 && P.hp > 0 && B.hp > 0) {
+      const push = (1.1 - sd) / 2;
+      P.pos.x -= sx / sd * push; P.pos.z -= sz / sd * push;
+      B.pos.x += sx / sd * push; B.pos.z += sz / sd * push;
+    }
+  }
+
+  // arrows (substepped so fast arrows never tunnel)
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const a = arrows[i], victim = a.owner === P ? B : P, spd = a.speed;
+    const steps = Math.max(1, Math.ceil(spd * dt / 0.3));
+    let dead = false;
+    for (let s = 0; s < steps && !dead; s++) {
+      a.x += a.dx * spd * dt / steps; a.z += a.dz * spd * dt / steps; a.travelled += spd * dt / steps;
+      if (victim.hp > 0 && victim.inv <= 0 && state === 'playing' && Math.hypot(a.x - victim.pos.x, a.z - victim.pos.z) < 0.62) {
+        hit(victim, a.owner, a.x, a.z); dead = true;
+      } else if (arenaDist(a.x, a.z) > AR + 0.3 || a.travelled > a.max) dead = true;
+    }
+    if (dead) { scene.remove(a.m); arrows.splice(i, 1); } else a.m.position.set(a.x, 0.85, a.z);
+  }
+  updateMeteors(dt); updateRockets(dt);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life -= dt;
+    if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); continue; }
+    p.m.position.x += p.vx * dt; p.m.position.z += p.vz * dt; p.m.position.y += p.vy * dt; p.vy -= 14 * dt;
+    p.m.scale.setScalar(p.life / 0.5);
+  }
+
+  // fighter visuals
+  for (const f of [P, B]) {
+    const e = f === P ? B : P;
+    const sp = Math.hypot(f.vel.x, f.vel.z);
+    let tf = f.face;
+    if (f.hp > 0 && (f.winding || sp < 0.7)) { const d = getAim(f, e); tf = Math.atan2(d.x, d.z); }
+    else if (sp > 0.3) tf = Math.atan2(f.vel.x, f.vel.z);
+    f.face += wrap(tf - f.face) * Math.min(1, dt * 14);
+    f.group.position.copy(f.pos); f.group.rotation.y = f.face;
+    f.group.position.y = f.hp <= 0 ? -0.5 : Math.abs(Math.sin(performance.now() / 110)) * Math.min(sp, 6) * 0.025;
+    f.ring.position.x = f.disc.position.x = f.pos.x; f.ring.position.z = f.disc.position.z = f.pos.z;
+    const dead = f.hp <= 0;                    // hidden while out of play, blinking during spawn shield
+    f.group.visible = !dead && (f.inv <= 0 || Math.floor(now / 90) % 2 === 0);
+    f.ring.visible = f.disc.visible = !dead;
+    f.shieldMesh.visible = !dead && f.shield > 0 && (f.shield > 1.5 || Math.floor(now / 100) % 2 === 0);   // blinks when about to expire
+    f.shieldMesh.scale.setScalar(1 + Math.sin(now / 180) * 0.03);
+    f.flash = Math.max(0, f.flash - dt * 6);
+    for (const m of f.mats) m.emissiveIntensity = f.flash * 0.85;
+    if (CFG.showAimLine && f.aimT > 0 && f.hp > 0 && f.charges >= 1) {
+      const d = getAim(f, e);
+      f.line.visible = true;
+      f.line.position.set(f.pos.x, 0.05, f.pos.z);
+      f.line.rotation.y = Math.atan2(d.x, d.z);
+      f.line.scale.z = Math.max(1, rayToWall(f.pos, d));
+      f.line.material.opacity = 0.5 * f.aimT;      // fades in once, then stays fully shown
+    } else f.line.visible = false;
+  }
+
+  const cs = centerStyle[centerControl], ck = Math.min(1, dt * 10);
+  centerMat.color.lerp(cs.disc, ck); accMat.color.lerp(cs.acc, ck);
+  centerMat.emissive.copy(cs.acc);
+  centerMat.emissiveIntensity = cs.emi ? 0.14 + 0.08 * Math.sin(now / (cs.emi === 2 ? 90 : 160)) : 0;
+  updateRangeRing();
+  zoneMat.p.emissiveIntensity = P.healing ? 0.22 + 0.12 * Math.sin(now / 120) : 0;
+  zoneMat.b.emissiveIntensity = B.healing ? 0.22 + 0.12 * Math.sin(now / 120) : 0;
+  renderer.render(scene, camera);
+  updateHUD();
+  updatePowerupViews(now);
+}
+resetMatch();
+requestAnimationFrame(frame);
+
+// debug handle for testing
+window.__game = { P, B, CFG, arrows, knockout, starFx, pu, spawnPowerups, pickup, ICONS, PU, spawnArrow, bot, castMeteor, castRocket, meteors, rockets, get state() { return state; } };
+</script>
+</body>
+</html>
